@@ -15,7 +15,11 @@
 
 ## About
 
-**BeeSwarmLive** is a full-stack web platform serving the Bee Swarm Simulator community, one of the largest Roblox communities with over **270,000 Discord members**. The platform provides players with live tools, game resources, and community features in one centralised hub.
+**BeeSwarmLive** is a full-stack web platform serving the Bee Swarm Simulator community, one of the largest Roblox communities with over **270,000 Discord members**.
+
+**The Problem:** Bee Swarm Simulator is a game with lots of depth, and progressing through it requires looking up many tutorials, which can take hours. Each tutorial is also not tailored to the user, as everyone has different stats, which adds to this extensive progression.
+
+**Our Solution:** This platform provides players with live tools, game resources and community features in one centralised hub, where everything is specifically tailored to the user and their current in-game progression.
 
 Work is ongoing.
 
@@ -45,7 +49,6 @@ Work is ongoing.
 - 🔴 Real-time in-game data and tracking
 - 🗺️ Community resources: guides, references, and tools
 - 📱 Mobile-first responsive design
-- 🌙 Multi-theme UI via DaisyUI
 - ⚡ Server-side rendering with Next.js App Router
 - 🔗 Discord community integration
 
@@ -53,7 +56,7 @@ Work is ongoing.
 ## Links
 
 - 🎮 **Game:** [Bee Swarm Simulator on Roblox](https://www.roblox.com/games/1537690962)
-- 🌍 **Website:** Coming soon
+- 🌍 **Website:** Testing Deployments Now Up on GitHub!
 
 ---
 
