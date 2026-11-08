@@ -43,7 +43,84 @@ Work is ongoing.
 | API | Custom RESTful APIs |
 
 ---
+## How Progression Works
 
+Player progression is modelled as a **directed acyclic graph (DAG)**. Each node is a piece of gear (goal) a player can get (or a branched choice between several), and each edge points to the gears that unlock after it. Because everyone's stats differ, the platform works out each player's next goal from what they already own, instead of sending them to a one-size-fits-all tutorial.
+
+### How gear is labelled
+
+Every gear category (tool, bag, belt, boot, guard, mask) is stored as an **integer, where a higher number means better gear**. A player with `bag: 4` owns the Canister and everything below it in that category.
+
+### Finding the next goal
+
+1. Load the player's gear integers (falling back to defaults '0' if they aren't available).
+2. Start at the first goal in the DAG and walk forward.
+3. Skip goals the player has already completed (same IDs or less for other gears) and keep walking to the goals they unlock.  
+4. The first goal the player hasn't reached (greater than the ID for a specific gear) is their next goal.
+5. `multichoice` nodes are never a goal themselves. They just branch into each option.
+
+<details>
+<summary><b>View the code: goalSystem.ts (trimmed)</b></summary>
+
+```ts
+// Higher integer = better gear. bag: 4 means the player owns the Canister (4)
+// and everything below it.
+const DEFAULT_GEAR: EquippedGear = { tool: 1, bag: 1, belt: 0, boot: 0, guard: 0, mask: 0 };
+
+// Progression is a DAG. Each node is a Goal and each edge points to a next goal.
+// "gear" nodes are one item to get, "multichoice" nodes branch into several paths.
+const goalInfo: GoalShape[] = [
+    { id: 1, type: "multichoice", description: "You can choose to get: Clipper or Backpack", nextGoalIds: [2, 3] },
+    { id: 2, type: "gear", gearId: 3, gearCategory: "tool", description: "Clipper", nextGoalIds: [4] },
+    { id: 3, type: "gear", gearId: 3, gearCategory: "bag", description: "Backpack", nextGoalIds: [4] },
+    { id: 4, type: "gear", gearId: 4, gearCategory: "bag", description: "Canister", nextGoalIds: [6] },
+    // ...
+];
+
+// A gear goal is done when the player's integer for that category
+// is at least the goal's gearId.
+function isCompleted(goal: Goal, playerGear: EquippedGear): boolean {
+    if (goal.type === 'gear') {
+        return goal.gearId != null && goal.gearCategory != null
+            && playerGear[goal.gearCategory] >= goal.gearId;
+    }
+    return false;
+}
+
+// Walk forward through the DAG. Completed goals are skipped, and the first
+// goal the player hasn't reached becomes their next goal.
+export function traverseDAG(start: number, playerGear: EquippedGear): Goal {
+    const visitedNode = new Set<number>();
+    let assignedGoal!: Goal;
+
+    function walk(goalId: number) {
+        if (visitedNode.has(goalId)) return;
+        visitedNode.add(goalId);
+
+        const goal = goalMap.get(goalId);
+        if (!goal) throw new Error(`Goal with id ${goalId} not found`);
+
+        // multichoice nodes are never a goal themselves, so keep walking every branch
+        if (goal.type === 'multichoice') {
+            goal.nextGoal.forEach((next) => walk(next.id));
+            return;
+        }
+
+        if (isCompleted(goal, playerGear)) {
+            goal.nextGoal.forEach((next) => walk(next.id));
+        } else {
+            assignedGoal = goal;
+        }
+    }
+
+    walk(start);
+    return assignedGoal;
+}
+```
+
+</details>
+
+> Work in progress: bee-count goals and choosing the best branch at a multichoice node are still to come.
 ## Features
 
 - 🔴 Real-time in-game data and tracking
