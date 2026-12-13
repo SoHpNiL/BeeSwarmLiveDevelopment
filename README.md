@@ -1,15 +1,31 @@
-
-=======
 # 🐝 BeeSwarmLive
 
 > A full-stack community platform for Bee Swarm Simulator. Currently in active development.
 
-[![Next.js](https://img.shields.io/badge/Next.js-15-black?logo=next.js)](https://nextjs.org/)
+**🌍 Live:** [bee-swarm-live-development.vercel.app](https://bee-swarm-live-development.vercel.app/)
+
+[![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)](https://nextjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-blue?logo=typescript)](https://www.typescriptlang.org/)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind-CSS-38bdf8?logo=tailwindcss)](https://tailwindcss.com/)
-[![DaisyUI](https://img.shields.io/badge/DaisyUI-latest-5A0EF8?logo=daisyui)](https://daisyui.com/)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind-CSS_4-38bdf8?logo=tailwindcss)](https://tailwindcss.com/)
+[![DaisyUI](https://img.shields.io/badge/DaisyUI-5-5A0EF8?logo=daisyui)](https://daisyui.com/)
 [![MongoDB](https://img.shields.io/badge/MongoDB-Database-47A248?logo=mongodb)](https://www.mongodb.com/)
+[![Auth.js](https://img.shields.io/badge/Auth.js-Google_OAuth-7c3aed?logo=auth0)](https://authjs.dev/)
+[![Vercel](https://img.shields.io/badge/Deployed_on-Vercel-black?logo=vercel)](https://vercel.com/)
 [![Discord](https://img.shields.io/badge/Community-270k%2B%20Members-5865F2?logo=discord)](https://discord.gg/)
+
+---
+
+## Table of Contents
+
+- [About](#about)
+- [Features](#features)
+- [Tech Stack](#tech-stack)
+- [How Progression Works](#how-progression-works)
+- [How Sign-In Works](#how-sign-in-works)
+- [Project Structure](#project-structure)
+- [Getting Started](#getting-started)
+- [Roadmap](#roadmap)
+- [Links](#links)
 
 ---
 
@@ -21,7 +37,17 @@
 
 **Our Solution:** This platform provides players with live tools, game resources and community features in one centralised hub, where everything is specifically tailored to the user and their current in-game progression.
 
-Work is ongoing.
+---
+
+## Features
+
+- 🧭 **Personalised progression:** tells each player their next gear goal based on what they already own
+- 🔐 **Google sign-in:** saves a player's gear to their account so progress follows them across devices
+- 🔴 Real-time in-game data and tracking
+- 🗺️ Community resources: guides, references, and tools
+- 📱 Mobile-first responsive design
+- ⚡ Server-side rendering with Next.js App Router
+- 🔗 Discord community integration
 
 ---
 
@@ -30,19 +56,22 @@ Work is ongoing.
 ### Frontend
 | | Technology |
 |---|---|
-| Framework | Next.js (App Router) |
+| Framework | Next.js 16 (App Router) |
 | Language | TypeScript |
-| Styling | Tailwind CSS |
-| UI Components | DaisyUI |
+| Styling | Tailwind CSS 4 |
+| UI Components | DaisyUI 5 |
 | Fonts | Google Fonts via `next/font/google` |
 
 ### Backend
 | | Technology |
 |---|---|
 | Database | MongoDB |
-| API | Custom RESTful APIs |
+| Authentication | Auth.js (NextAuth v5) with Google OAuth and the MongoDB adapter |
+| API | Custom RESTful API routes (Next.js Route Handlers) |
+| Hosting & Analytics | Vercel, Vercel Analytics |
 
 ---
+
 ## How Progression Works
 
 Player progression is modelled as a **directed acyclic graph (DAG)**. Each node is a piece of gear (goal) a player can get (or a branched choice between several), and each edge points to the gears that unlock after it. Because everyone's stats differ, the platform works out each player's next goal from what they already own, instead of sending them to a one-size-fits-all tutorial.
@@ -55,7 +84,7 @@ Every gear category (tool, bag, belt, boot, guard, mask) is stored as an **integ
 
 1. Load the player's gear integers (falling back to defaults '0' if they aren't available).
 2. Start at the first goal in the DAG and walk forward.
-3. Skip goals the player has already completed (same IDs or less for other gears) and keep walking to the goals they unlock.  
+3. Skip goals the player has already completed (same IDs or less for other gears) and keep walking to the goals they unlock.
 4. The first goal the player hasn't reached (greater than the ID for a specific gear) is their next goal.
 5. `multichoice` nodes are never a goal themselves. They just branch into each option.
 
@@ -121,19 +150,78 @@ export function traverseDAG(start: number, playerGear: EquippedGear): Goal {
 </details>
 
 > Work in progress: bee-count goals and choosing the best branch at a multichoice node are still to come.
-## Features
 
-- 🔴 Real-time in-game data and tracking
-- 🗺️ Community resources: guides, references, and tools
-- 📱 Mobile-first responsive design
-- ⚡ Server-side rendering with Next.js App Router
-- 🔗 Discord community integration
+---
 
+## How Sign-In Works
+
+Players sign in with Google so their gear is saved to their account. Authentication is handled by **Auth.js**, with users and sessions stored in MongoDB.
+
+```
+Sign-in button ──► /api/auth/signin/google ──► Google login
+                                                    │
+Home page ◄── session cookie set ◄── /api/auth/callback/google ◄──┘
+                  (session saved in MongoDB)
+```
+
+- [`auth.ts`](auth.ts) configures Auth.js: the Google provider, the MongoDB adapter and database sessions.
+- [`app/api/auth/[...nextauth]/route.ts`](app/api/auth/[...nextauth]/route.ts) is a catch-all route that exposes every auth endpoint (`signin`, `callback`, `session`, `signout`, ...) under `/api/auth/*`.
+- The `saveGear` and `fetchGear` API routes call `auth()` on the server, so a player can only read and write their own gear. Signed-out players get the default gear.
+
+---
+
+## Project Structure
+
+```
+├── app/
+│   ├── api/
+│   │   ├── auth/[...nextauth]/   # Auth.js endpoints (sign-in, callback, session)
+│   │   ├── fetchGear/            # GET: the signed-in player's saved gear
+│   │   └── saveGear/             # POST: save the signed-in player's gear
+│   ├── Progression/              # Progression pages (Home, Gears, Overview)
+│   ├── Servers/                  # Servers page
+│   ├── components/               # Shared UI components
+│   └── layout.tsx, page.tsx      # Root layout and landing page
+├── lib/
+│   ├── gear/                     # Gear data for each category
+│   ├── progressionSystem/        # Goal DAG and traversal logic
+│   └── mongodb.ts                # Shared MongoDB client
+├── auth.ts                       # Auth.js configuration
+└── DEPLOYMENT.md                 # Setup and deployment guide
+```
+
+---
+
+## Getting Started
+
+```bash
+git clone <this-repo-url>
+cd BeeSwarmLiveDevelopment
+npm install
+npm run dev
+```
+
+Then open [http://localhost:3000](http://localhost:3000).
+
+You'll need a MongoDB database and a Google OAuth client first. **See [DEPLOYMENT.md](DEPLOYMENT.md)** for the environment variables, Google OAuth setup and Vercel deployment.
+
+---
+
+## Roadmap
+
+- [x] Gear-based progression goals
+- [x] Google sign-in with saved gear
+- [ ] Bee-count goals
+- [ ] Choosing the best branch at multichoice nodes
+- [ ] Hive combo optimiser
+- [ ] Display/Share hives
+
+---
 
 ## Links
 
 - 🎮 **Game:** [Bee Swarm Simulator on Roblox](https://www.roblox.com/games/1537690962)
-- 🌍 **Website:** Testing Deployments Now Up on GitHub!
+- 🌍 **Website:** [bee-swarm-live-development.vercel.app](https://bee-swarm-live-development.vercel.app/)
 
 ---
 
