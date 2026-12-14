@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { bees } from '@/lib/hive/bees';
 import SearchBar from './searchBar';
 import BeeTile from './beeTile';
-import { beeKey, beeName } from './beeHelpers';
+import { beeKey, beeName, isOneOfAKind } from './beeHelpers';
+import type { HiveSlot } from './beeHelpers';
 
 // The three sections of the Bee Library
 const LIBRARY_TABS = ["Bee", "Combo", "Beequip"] as const;
@@ -13,10 +14,13 @@ type LibraryTab = (typeof LIBRARY_TABS)[number];
 type BeeLibraryProps = {
     selected: string | null;
     onSelect: (key: string) => void;
+    hive: HiveSlot[];          // to grey out one-of-a-kind bees that are already placed
+    giftedMode: boolean;       // bees placed from now on are gifted
+    onToggleGifted: () => void;
 };
 
 // Left column: search and pick the bee that clicking a cell will place
-export default function BeeLibrary({ selected, onSelect }: BeeLibraryProps) {
+export default function BeeLibrary({ selected, onSelect, hive, giftedMode, onToggleGifted }: BeeLibraryProps) {
     const [query, setQuery] = useState("");
     const [tab, setTab] = useState<LibraryTab>("Bee");
     const results = bees.filter((b) => b.name.toLowerCase().includes(query.trim().toLowerCase()));
@@ -51,23 +55,40 @@ export default function BeeLibrary({ selected, onSelect }: BeeLibraryProps) {
                 <p className="mt-4 text-gray-400">{tab} coming soon.</p>
             ) : (
                 <>
-                    <SearchBar
-                        value={query}
-                        onChange={setQuery}
-                        label="Search bees"
-                        placeholder="Search bees..."
-                        className="mt-4 w-1/3"
-                    />
+                    <div className="mt-4 flex items-center gap-2">
+                        <SearchBar
+                            value={query}
+                            onChange={setQuery}
+                            label="Search bees"
+                            placeholder="Search bees..."
+                            className="w-1/3"
+                        />
+
+                        {/* Gifted toggle: outline when off, filled black when on */}
+                        <button
+                            type="button"
+                            aria-pressed={giftedMode}
+                            aria-label="Place bees as gifted"
+                            title={giftedMode ? "Gifted: on" : "Gifted: off"}
+                            onClick={onToggleGifted}
+                            className="rounded-full p-2 text-gray-300 transition-colors hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-amber-400"
+                        >
+                            <svg aria-hidden="true" viewBox="0 0 24 24" strokeWidth="2" strokeLinejoin="round" className="h-6 w-6" stroke="#000000" fill={giftedMode ? "#000000" : "none"}>
+                                <path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z" />
+                            </svg>
+                        </button>
+                    </div>
 
                     <p className="mt-4 text-sm text-gray-400">
                         {selected
-                            ? <>Click a cell to place <span className="font-semibold text-amber-400">{beeName(selected)}</span></>
-                            : "Pick a bee, then click a cell"}
+                            ? <>Click a hive slot to place <span className="font-semibold text-amber-400">{giftedMode && "Gifted "}{beeName(selected)}</span></>
+                            : "Pick a bee, then click on a hive slot"}
                     </p>
 
                     <ul className="mt-3 grid max-h-[55vh] grid-cols-4 gap-2 overflow-y-auto p-1">
                         {results.map((b) => {
                             const key = beeKey(b.name);
+                            const inHive = isOneOfAKind(key) && hive.some((s) => s?.bee === key);
                             return (
                                 <li key={b.id}>
                                     <BeeTile
@@ -77,6 +98,7 @@ export default function BeeLibrary({ selected, onSelect }: BeeLibraryProps) {
                                         rarity={b.rarity}
                                         selected={key === selected}
                                         onSelect={() => onSelect(key)}
+                                        inHive={inHive}
                                     />
                                 </li>
                             );

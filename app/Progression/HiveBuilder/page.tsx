@@ -7,6 +7,8 @@ import { Honeycomb } from '@/app/components/honeycomb';
 import { useState } from 'react';
 import BeeLibrary from '@/app/components/hiveBuilder/beeLibrary';
 import HiveGrid from '@/app/components/hiveBuilder/hiveGrid';
+import { giftedAbility, beeName, isOneOfAKind } from '@/app/components/hiveBuilder/beeHelpers';
+import type { HiveSlot } from '@/app/components/hiveBuilder/beeHelpers';
 
 /*
 Function: This page lets users build and plan their own hive.
@@ -17,14 +19,28 @@ const COLUMNS = ["Bee Library", "Your Hive", "Hive Stats"];
 
 
 export default function HiveBuilderPage() {
-    const [hive, setHive] = useState<(string | null)[]>(Array(50).fill(null)); // preloads an empty hive or saved hives
+    const [hive, setHive] = useState<HiveSlot[]>(Array(50).fill(null)); // preloads an empty hive or saved hives
     const [selectedBee, setSelectedBee] = useState<string | null>(null);
+    const [giftedMode, setGiftedMode] = useState(false); // star button: bees placed while on are gifted
 
     // Maps the current hive state to old data unless the cell (i) equals clickedPos, in which case it replaces that cell with the selected bee.
     const placeBee = (clickedPos: number) => {
         if (!selectedBee) return;
-        setHive((prev) => prev.map((b, i) => (i === clickedPos ? selectedBee : b)));
+
+        // Event bees are one of a kind: stop if this one is already in a different cell
+        const oneOfAKind = isOneOfAKind(selectedBee);
+        if (oneOfAKind && hive.some((s, i) => s?.bee === selectedBee && i !== clickedPos)) return;
+
+        const placed = { bee: selectedBee, gifted: giftedMode };
+        setHive((prev) => prev.map((s, i) => (i === clickedPos ? placed : s)));
+
+        // Clears selected bee so event bees is not on select hook
+        if (oneOfAKind) setSelectedBee(null);
     };
+
+
+    const giftedBeeTypes = new Set(hive.filter((s) => s?.gifted).map((s) => s!.bee));
+    const giftedAbilities = [...giftedBeeTypes].map((bee) => ({ bee: beeName(bee), gift: giftedAbility(bee) ?? "" }));
 
     return (
         <main className="relative min-h-screen bg-[#30302E] text-gray-100">
@@ -60,13 +76,33 @@ export default function HiveBuilderPage() {
                     >
                         <h2 className="text-xl font-bold">{title}</h2>
                         {title === "Bee Library" && (
-                            <BeeLibrary selected={selectedBee} onSelect={setSelectedBee} />
+                            <BeeLibrary
+                                selected={selectedBee}
+                                onSelect={setSelectedBee}
+                                hive={hive}
+                                giftedMode={giftedMode}
+                                onToggleGifted={() => setGiftedMode((on) => !on)}
+                            />
                         )}
                         {title === "Your Hive" && (
                             <HiveGrid hive={hive} onCellClick={placeBee} />
                         )}
                         {title === "Hive Stats" && (
-                            <p className="mt-2 text-gray-400">Coming soon.</p>
+                            <>
+                                <h3 className="mt-4 text-sm font-semibold uppercase tracking-wide text-gray-400">Gifted abilities</h3>
+                                {giftedAbilities.length === 0 ? (
+                                    <p className="mt-2 text-gray-400">No gifted bees yet. Click the star icon to place gifted bees.</p>
+                                ) : (
+                                    <ul className="mt-2 space-y-1">
+                                        {giftedAbilities.map((a) => (
+                                            <li key={a.bee} className="flex justify-between gap-4">
+                                                <span className="text-amber-400">{a.gift}</span>
+                                                <span className="text-sm text-gray-400">{a.bee}</span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                            </>
                         )}
                     </section>
                 ))}

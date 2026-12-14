@@ -1,10 +1,11 @@
 "use client";
 
-import { displayCell, HIVE_COLUMNS, HIVE_ROWS, HIVE_WIDTH, HIVE_HEIGHT } from './cell';
+import { displayCell, FACE_CLIP_POINTS, HIVE_COLUMNS, HIVE_ROWS, HIVE_WIDTH, HIVE_HEIGHT } from './cell';
 import { beeFaceColor, beeImage, beeName, beeRarity, RARITY_FILL, tintFilterId, tintMatrix } from './beeHelpers';
+import type { HiveSlot } from './beeHelpers';
 
 type HiveGridProps = {
-    hive: (string | null)[];
+    hive: HiveSlot[];
     onCellClick: (id: number) => void;
 };
 
@@ -20,7 +21,9 @@ export default function HiveGrid({ hive, onCellClick }: HiveGridProps) {
         for (let x = 0; x < HIVE_COLUMNS; x++) {
             const id = y * HIVE_COLUMNS + x;
             const cell = displayCell(x, y, id);
-            const bee = hive[id];
+            const slot = hive[id];
+            const bee = slot?.bee ?? null;
+            const gifted = slot?.gifted ?? false;
 
             // Filled cells take their bee's rarity colour; empty cells keep the grid's dark fill
             const rarity = bee ? beeRarity(bee) : undefined;
@@ -37,7 +40,7 @@ export default function HiveGrid({ hive, onCellClick }: HiveGridProps) {
                     key={id}
                     role="button"
                     tabIndex={0}
-                    aria-label={`Cell ${id + 1}: ${bee ? beeName(bee) : "empty"}`}
+                    aria-label={`Cell ${id + 1}: ${bee ? `${gifted ? "gifted " : ""}${beeName(bee)}` : "empty"}`}
                     onClick={() => onCellClick(id)}
                     onKeyDown={(e) => {
                         if (e.key === "Enter" || e.key === " ") {
@@ -53,14 +56,17 @@ export default function HiveGrid({ hive, onCellClick }: HiveGridProps) {
                         className={`transition-[fill,opacity] group-focus-visible:stroke-amber-400 ${fill ? "group-hover:opacity-80" : "group-hover:fill-[#494941]"}`}
                     />
                     {bee && image && (
-                        <image
-                            href={image}
-                            x={cell.cx - size / 2}
-                            y={cell.cy - size / 2}
-                            width={size}
-                            height={size}
-                            filter={faceColor ? `url(#${tintFilterId(faceColor)})` : undefined}
-                        />
+                        // Moved to the cell's centre so the shared hexagon clip lines up with this cell
+                        <g transform={`translate(${cell.cx} ${cell.cy})`} clipPath="url(#cell-face-clip)">
+                            <image
+                                href={image}
+                                x={-size / 2}
+                                y={-size / 2}
+                                width={size}
+                                height={size}
+                                filter={faceColor ? `url(#${tintFilterId(faceColor)})` : undefined}
+                            />
+                        </g>
                     )}
                     {bee && !image && (
                         <text
@@ -76,6 +82,17 @@ export default function HiveGrid({ hive, onCellClick }: HiveGridProps) {
                             {beeName(bee).split(" ")[0].slice(0, 4)}
                         </text>
                     )}
+                    {gifted && (
+                        // Yellow outline just inside the edge; drawn last so it sits on top of the face
+                        <polygon
+                            points={cell.innerPoints}
+                            fill="none"
+                            stroke="#FFE824"
+                            filter="url(#gifted-glow)"
+                            strokeWidth="2.25"
+                            pointerEvents="none"
+                        />
+                    )}
                 </g>
             );
         }
@@ -89,6 +106,20 @@ export default function HiveGrid({ hive, onCellClick }: HiveGridProps) {
             className="mx-auto mt-4 h-auto w-full max-w-xs"
         >
             <defs>
+                {/* Hexagon the size of one cell (minus the border), centred on (0, 0): keeps each face inside its own cell */}
+                <clipPath id="cell-face-clip">
+                    <polygon points={FACE_CLIP_POINTS} />
+                </clipPath>
+
+                {/* Soft yellow glow around the gifted outline: a blurred copy of the line drawn under the sharp one */}
+                <filter id="gifted-glow" x="-50%" y="-50%" width="200%" height="200%">
+                    <feGaussianBlur in="SourceGraphic" stdDeviation="1.2" result="blur" />
+                    <feMerge>
+                        <feMergeNode in="blur" />
+                        <feMergeNode in="SourceGraphic" />
+                    </feMerge>
+                </filter>
+
                 {[...faceColors].map((color) => (
                     <filter key={color} id={tintFilterId(color)} colorInterpolationFilters="sRGB">
                         <feColorMatrix type="matrix" values={tintMatrix(color)} />
