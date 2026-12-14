@@ -57,30 +57,37 @@ export default function HiveGrid({ hive, onCellClick }: HiveGridProps) {
                     />
                     {bee && image && (
                         // Moved to the cell's centre so the shared hexagon clip lines up with this cell
-                        <g transform={`translate(${cell.cx} ${cell.cy})`} clipPath="url(#cell-face-clip)">
-                            <image
-                                href={image}
-                                x={-size / 2}
-                                y={-size / 2}
-                                width={size}
-                                height={size}
-                                filter={faceColor ? `url(#${tintFilterId(faceColor)})` : undefined}
-                            />
+                        <g transform={`translate(${cell.cx} ${cell.cy})`}>
+                            {/* redoes animation whenever key changes */}
+                            <g key={`${bee}-${gifted}`} className="bee-place">
+                                <g clipPath="url(#cell-face-clip)">
+                                    <image
+                                        href={image}
+                                        x={-size / 2}
+                                        y={-size / 2}
+                                        width={size}
+                                        height={size}
+                                        filter={faceColor ? `url(#${tintFilterId(faceColor)})` : undefined}
+                                    />
+                                </g>
+                            </g>
                         </g>
                     )}
                     {bee && !image && (
-                        <text
-                            x={cell.cx}
-                            y={cell.cy}
-                            textAnchor="middle"
-                            dominantBaseline="central"
-                            fontSize="9"
-                            fontWeight="700"
-                            fill={fill ? "#1f1f1d" : "#fbbf24"} // dark text on the light rarity colours
-                            stroke="none"
-                        >
-                            {beeName(bee).split(" ")[0].slice(0, 4)}
-                        </text>
+                        <g transform={`translate(${cell.cx} ${cell.cy})`}>
+                            <text
+                                key={`${bee}-${gifted}`}
+                                className="bee-place"
+                                textAnchor="middle"
+                                dominantBaseline="central"
+                                fontSize="9"
+                                fontWeight="700"
+                                fill={fill ? "#1f1f1d" : "#fbbf24"} // dark text on the light rarity colours
+                                stroke="none"
+                            >
+                                {beeName(bee).split(" ")[0].slice(0, 4)}
+                            </text>
+                        </g>
                     )}
                     {gifted && (
                         // Yellow outline just inside the edge; drawn last so it sits on top of the face

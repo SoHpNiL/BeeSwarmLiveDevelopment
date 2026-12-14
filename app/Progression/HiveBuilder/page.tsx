@@ -1,6 +1,7 @@
 "use client";
 
 import Link from 'next/link';
+import Image from 'next/image';
 import NavigationBar from '@/app/components/navigationBar';
 import HomeButton from '@/app/components/homeButton';
 import { Honeycomb } from '@/app/components/honeycomb';
@@ -17,11 +18,21 @@ Function: This page lets users build and plan their own hive.
 // Three columns layout
 const COLUMNS = ["Bee Library", "Your Hive", "Hive Stats"];
 
+// Records a change in the hive
+type HiveChange = { pos: number; before: HiveSlot; after: HiveSlot };
+
 
 export default function HiveBuilderPage() {
     const [hive, setHive] = useState<HiveSlot[]>(Array(50).fill(null)); // preloads an empty hive or saved hives
     const [selectedBee, setSelectedBee] = useState<string | null>(null);
     const [giftedMode, setGiftedMode] = useState(false); // star button: bees placed while on are gifted
+    const [changeStack, setChangeStack] = useState<HiveChange[]>([]);   // placements that can be undone, newest last
+    const [forwardStack, setForwardStack] = useState<HiveChange[]>([]); // undone placements that can be redone, newest last
+
+    // Puts one slot into a cell, leaving the rest of the hive as it was
+    const setCell = (pos: number, slot: HiveSlot) => {
+        setHive((prev) => prev.map((s, i) => (i === pos ? slot : s)));
+    };
 
     // Maps the current hive state to old data unless the cell (i) equals clickedPos, in which case it replaces that cell with the selected bee.
     const placeBee = (clickedPos: number) => {
@@ -32,12 +43,39 @@ export default function HiveBuilderPage() {
         if (oneOfAKind && hive.some((s, i) => s?.bee === selectedBee && i !== clickedPos)) return;
 
         const placed = { bee: selectedBee, gifted: giftedMode };
-        setHive((prev) => prev.map((s, i) => (i === clickedPos ? placed : s)));
+        const before = hive[clickedPos];
+
+        // If bee is the exact same do nothing
+        if (before?.bee === placed.bee && before.gifted === placed.gifted) return;
+
+        setCell(clickedPos, placed);
+
+        // Record it so it can be undone; a new placement means the undone ones can no longer be redone
+        setChangeStack((stack) => [...stack, { pos: clickedPos, before, after: placed }]);
+        setForwardStack([]);
 
         // Clears selected bee so event bees is not on select hook
         if (oneOfAKind) setSelectedBee(null);
     };
 
+
+    // Undo: take the newest placement off changeStack, put the old bee back, and keep it on forwardStack for redo
+    const undo = () => {
+        const change = changeStack.at(-1);
+        if (!change) return;
+        setCell(change.pos, change.before);
+        setChangeStack((stack) => stack.slice(0, -1));
+        setForwardStack((stack) => [...stack, change]);
+    };
+
+    // Redo: take the newest undone placement off forwardStack, place it again, and move it back to changeStack
+    const redo = () => {
+        const change = forwardStack.at(-1);
+        if (!change) return;
+        setCell(change.pos, change.after);
+        setForwardStack((stack) => stack.slice(0, -1));
+        setChangeStack((stack) => [...stack, change]);
+    };
 
     const giftedBeeTypes = new Set(hive.filter((s) => s?.gifted).map((s) => s!.bee));
     const giftedAbilities = [...giftedBeeTypes].map((bee) => ({ bee: beeName(bee), gift: giftedAbility(bee) ?? "" }));
@@ -74,7 +112,33 @@ export default function HiveBuilderPage() {
                         aria-label={title}
                         className="min-h-[60vh] rounded-3xl bg-[#3d3d3d] p-6 shadow-xl shadow-black/30"
                     >
-                        <h2 className="text-xl font-bold">{title}</h2>
+                        <div className="flex items-center justify-between gap-2">
+                            <h2 className="text-xl font-bold">{title}</h2>
+                            {title === "Your Hive" && (
+                                <div className="flex gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={undo}
+                                        disabled={changeStack.length === 0}
+                                        aria-label="Undo last placement"
+                                        title="Undo"
+                                        className="rounded-lg p-1.5 ring-1 ring-white/10 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-amber-400 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent"
+                                    >
+                                        <Image src="/revert.svg" alt="" width={20} height={20} className="invert" />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={redo}
+                                        disabled={forwardStack.length === 0}
+                                        aria-label="Redo last undone placement"
+                                        title="Redo"
+                                        className="rounded-lg p-1.5 ring-1 ring-white/10 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-amber-400 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent"
+                                    >
+                                        <Image src="/revert.svg" alt="" width={20} height={20} className="-scale-x-100 invert" />
+                                    </button>
+                                </div>
+                            )}
+                        </div>
                         {title === "Bee Library" && (
                             <BeeLibrary
                                 selected={selectedBee}

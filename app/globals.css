@@ -59,3 +59,24 @@
   75% {transform: translateY(-15) translateX(25px) rotate(-20deg);}
   100% {transform: translateY(0) translateX(0) rotate(0deg);}
 }
+
+/* Hive Builder: a bee's face hops up out of its cell, then lands with a little squash */
+@keyframes beePlace {
+  0%   {transform: translateY(0) scale(0.6); opacity: 0;}
+  40%  {transform: translateY(-2px) scale(1.1); opacity: 1;}
+  70%  {transform: translateY(0) scale(1.1, 0.88);}
+  85%  {transform: translateY(0) scale(0.96, 1.04);}
+  100% {transform: translateY(0) scale(1);}
+}
+
+.bee-place {
+  transform-box: fill-box;
+  transform-origin: center bottom; /* squash from the bottom, so it looks like it lands on the cell */
+  animation: beePlace 480ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bee-place {
+    animation: none;
+  }
+}
