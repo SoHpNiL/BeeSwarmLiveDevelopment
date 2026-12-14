@@ -17,14 +17,13 @@ const COLUMNS = ["Bee Library", "Your Hive", "Hive Stats"];
 
 
 export default function HiveBuilderPage() {
-    // Lives here (not in HiveGrid) so the Bee Library, grid and stats all share it
     const [hive, setHive] = useState<(string | null)[]>(Array(50).fill(null)); // preloads an empty hive or saved hives
     const [selectedBee, setSelectedBee] = useState<string | null>(null);
 
-    // Puts the selected bee into the clicked cell (replacing whatever was there)
-    const placeBee = (id: number) => {
+    // Maps the current hive state to old data unless the cell (i) equals clickedPos, in which case it replaces that cell with the selected bee.
+    const placeBee = (clickedPos: number) => {
         if (!selectedBee) return;
-        setHive((prev) => prev.map((b, i) => (i === id ? selectedBee : b)));
+        setHive((prev) => prev.map((b, i) => (i === clickedPos ? selectedBee : b)));
     };
 
     return (

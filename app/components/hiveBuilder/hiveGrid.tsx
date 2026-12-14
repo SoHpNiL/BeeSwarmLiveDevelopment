@@ -1,8 +1,7 @@
 "use client";
 
-import { useState } from 'react';
 import { displayCell, HIVE_COLUMNS, HIVE_ROWS, HIVE_WIDTH, HIVE_HEIGHT } from './cell';
-import { beeName, beeRarity, RARITY_FILL } from './beeHelpers';
+import { beeImage, beeName, beeRarity, RARITY_FILL } from './beeHelpers';
 
 type HiveGridProps = {
     hive: (string | null)[];
@@ -12,9 +11,6 @@ type HiveGridProps = {
 // Middle column: the 5x10 hive grid. Clicking a cell tells the page to place the selected bee there.
 export default function HiveGrid({ hive, onCellClick }: HiveGridProps) {
     const HIVE_PADDING = 2;
-
-    // Bees whose image isn't in /public yet; those cells show the bee's name instead
-    const [missingImages, setMissingImages] = useState<Set<string>>(new Set());
 
     const cells = [];
     for (let y = 0; y < HIVE_ROWS; y++) {
@@ -26,6 +22,7 @@ export default function HiveGrid({ hive, onCellClick }: HiveGridProps) {
             // Filled cells take their bee's rarity colour; empty cells keep the grid's dark fill
             const rarity = bee ? beeRarity(bee) : undefined;
             const fill = rarity ? RARITY_FILL[rarity] : undefined;
+            const image = bee ? beeImage(bee) : undefined;
 
             // Image size inside the cell (a cell is 40 wide and ~34.6 tall)
             const size = 28;
@@ -50,17 +47,16 @@ export default function HiveGrid({ hive, onCellClick }: HiveGridProps) {
                         fill={fill}
                         className={`transition-[fill,opacity] group-focus-visible:stroke-amber-400 ${fill ? "group-hover:opacity-80" : "group-hover:fill-[#494941]"}`}
                     />
-                    {bee && !missingImages.has(bee) && (
+                    {bee && image && (
                         <image
-                            href={`/${bee}.webp`}
+                            href={image}
                             x={cell.cx - size / 2}
                             y={cell.cy - size / 2}
                             width={size}
                             height={size}
-                            onError={() => setMissingImages((prev) => new Set(prev).add(bee))}
                         />
                     )}
-                    {bee && missingImages.has(bee) && (
+                    {bee && !image && (
                         <text
                             x={cell.cx}
                             y={cell.cy}

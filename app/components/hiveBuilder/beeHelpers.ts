@@ -10,6 +10,9 @@ export const beeKey = (name: string) => name.toLowerCase().replace(/ /g, "_");
 // "basic_bee" -> "Basic Bee", for labels
 export const beeName = (key: string) => bees.find((b) => beeKey(b.name) === key)?.name ?? key;
 
+// "basic_bee" -> "/basic_bee.webp", or undefined if the bee has no picture yet
+export const beeImage = (key: string) => bees.find((b) => beeKey(b.name) === key)?.image;
+
 // "basic_bee" -> "Common"
 export const beeRarity = (key: string) => bees.find((b) => beeKey(b.name) === key)?.rarity;
 

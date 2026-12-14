@@ -71,7 +71,7 @@ export default function BeeLibrary({ selected, onSelect }: BeeLibraryProps) {
                             return (
                                 <li key={b.id}>
                                     <BeeTile
-                                        beeKey={key}
+                                        image={b.image}
                                         name={b.name}
                                         gift={b.gift}
                                         rarity={b.rarity}
