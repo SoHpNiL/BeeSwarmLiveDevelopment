@@ -274,6 +274,15 @@ export default function OverviewPage() {
                         }
                     />
                     <ActionPill
+                        href="/Progression/Hives"
+                        title="Hives"
+                        icon={
+                            <Glyph>
+                                <path d="M12 2 21 7v10l-9 5-9-5V7Z" />
+                            </Glyph>
+                        }
+                    />
+                    <ActionPill
                         title="Planter calendar"
                         icon={
                             <Glyph>
