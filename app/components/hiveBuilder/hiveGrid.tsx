@@ -1,7 +1,7 @@
 "use client";
 
 import { displayCell, HIVE_COLUMNS, HIVE_ROWS, HIVE_WIDTH, HIVE_HEIGHT } from './cell';
-import { beeImage, beeName, beeRarity, RARITY_FILL } from './beeHelpers';
+import { beeFaceColor, beeImage, beeName, beeRarity, RARITY_FILL, tintFilterId, tintMatrix } from './beeHelpers';
 
 type HiveGridProps = {
     hive: (string | null)[];
@@ -11,6 +11,9 @@ type HiveGridProps = {
 // Middle column: the 5x10 hive grid. Clicking a cell tells the page to place the selected bee there.
 export default function HiveGrid({ hive, onCellClick }: HiveGridProps) {
     const HIVE_PADDING = 2;
+
+    // One tint filter per face colour in the hive (several cells with the same colour share it)
+    const faceColors = new Set<string>();
 
     const cells = [];
     for (let y = 0; y < HIVE_ROWS; y++) {
@@ -23,6 +26,8 @@ export default function HiveGrid({ hive, onCellClick }: HiveGridProps) {
             const rarity = bee ? beeRarity(bee) : undefined;
             const fill = rarity ? RARITY_FILL[rarity] : undefined;
             const image = bee ? beeImage(bee) : undefined;
+            const faceColor = bee ? beeFaceColor(bee) : undefined;
+            if (faceColor) faceColors.add(faceColor);
 
             // Image size inside the cell (a cell is 40 wide and ~34.6 tall)
             const size = 28;
@@ -54,6 +59,7 @@ export default function HiveGrid({ hive, onCellClick }: HiveGridProps) {
                             y={cell.cy - size / 2}
                             width={size}
                             height={size}
+                            filter={faceColor ? `url(#${tintFilterId(faceColor)})` : undefined}
                         />
                     )}
                     {bee && !image && (
@@ -82,6 +88,14 @@ export default function HiveGrid({ hive, onCellClick }: HiveGridProps) {
             viewBox={`${-HIVE_PADDING} ${-HIVE_PADDING} ${HIVE_WIDTH + HIVE_PADDING * 2} ${HIVE_HEIGHT + HIVE_PADDING * 2}`}
             className="mx-auto mt-4 h-auto w-full max-w-xs"
         >
+            <defs>
+                {[...faceColors].map((color) => (
+                    <filter key={color} id={tintFilterId(color)} colorInterpolationFilters="sRGB">
+                        <feColorMatrix type="matrix" values={tintMatrix(color)} />
+                    </filter>
+                ))}
+            </defs>
+
             <g fill="#30302E" stroke="#000000" strokeWidth="1.5" strokeLinejoin="round">
                 {cells}
             </g>
