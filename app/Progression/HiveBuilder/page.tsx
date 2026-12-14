@@ -1,16 +1,32 @@
+"use client";
+
 import Link from 'next/link';
 import NavigationBar from '@/app/components/navigationBar';
 import HomeButton from '@/app/components/homeButton';
 import { Honeycomb } from '@/app/components/honeycomb';
+import { useState } from 'react';
+import BeeLibrary from '@/app/components/hiveBuilder/beeLibrary';
+import HiveGrid from '@/app/components/hiveBuilder/hiveGrid';
 
 /*
 Function: This page lets users build and plan their own hive.
 */
 
-// Left to right: pick bees, place them in the hive, see the result
+// Three columns layout
 const COLUMNS = ["Bee Library", "Your Hive", "Hive Stats"];
 
+
 export default function HiveBuilderPage() {
+    // Lives here (not in HiveGrid) so the Bee Library, grid and stats all share it
+    const [hive, setHive] = useState<(string | null)[]>(Array(50).fill(null)); // preloads an empty hive or saved hives
+    const [selectedBee, setSelectedBee] = useState<string | null>(null);
+
+    // Puts the selected bee into the clicked cell (replacing whatever was there)
+    const placeBee = (id: number) => {
+        if (!selectedBee) return;
+        setHive((prev) => prev.map((b, i) => (i === id ? selectedBee : b)));
+    };
+
     return (
         <main className="relative min-h-screen bg-[#30302E] text-gray-100">
             <NavigationBar />
@@ -45,25 +61,17 @@ export default function HiveBuilderPage() {
                     >
                         <h2 className="text-xl font-bold">{title}</h2>
                         {title === "Bee Library" && (
-                            <div className="relative mt-4">
-                                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400">
-                                    <circle cx="11" cy="11" r="7" />
-                                    <path d="m20 20-3.5-3.5" />
-                                </svg>
-                                <input
-                                    type="search"
-                                    aria-label="Search bees"
-                                    placeholder="Search bees..."
-                                    className="w-full rounded-full bg-[#30302E] py-2.5 pl-11 pr-4 text-gray-100 placeholder:text-gray-500 ring-1 ring-white/10 focus:outline-none focus:ring-2 focus:ring-amber-400"
-                                />
-                            </div>
+                            <BeeLibrary selected={selectedBee} onSelect={setSelectedBee} />
                         )}
-                        <p className="mt-2 text-gray-400">Coming soon.</p>
+                        {title === "Your Hive" && (
+                            <HiveGrid hive={hive} onCellClick={placeBee} />
+                        )}
+                        {title === "Hive Stats" && (
+                            <p className="mt-2 text-gray-400">Coming soon.</p>
+                        )}
                     </section>
                 ))}
             </div>
-
-            {/* Rendered last so the hero's stacking context never covers it */}
             <HomeButton />
         </main>
     );
