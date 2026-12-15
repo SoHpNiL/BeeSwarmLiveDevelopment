@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { bees } from '@/lib/hive/bees';
 import SearchBar from './searchBar';
 import BeeTile from './beeTile';
+import LevelStepper from './levelStepper';
 import { beeKey, beeName, isOneOfAKind } from './beeHelpers';
 import type { HiveSlot } from './beeHelpers';
 
@@ -17,10 +18,12 @@ type BeeLibraryProps = {
     hive: HiveSlot[];          // to grey out one-of-a-kind bees that are already placed
     giftedMode: boolean;       // bees placed from now on are gifted
     onToggleGifted: () => void;
+    level: number;            
+    onLevelChange: (level: number) => void;
 };
 
 // Left column: search and pick the bee that clicking a cell will place
-export default function BeeLibrary({ selected, onSelect, hive, giftedMode, onToggleGifted }: BeeLibraryProps) {
+export default function BeeLibrary({ selected, onSelect, hive, giftedMode, onToggleGifted, level, onLevelChange }: BeeLibraryProps) {
     const [query, setQuery] = useState("");
     const [tab, setTab] = useState<LibraryTab>("Bee");
     const results = bees.filter((b) => b.name.toLowerCase().includes(query.trim().toLowerCase()));
@@ -77,6 +80,8 @@ export default function BeeLibrary({ selected, onSelect, hive, giftedMode, onTog
                                 <path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z" />
                             </svg>
                         </button>
+
+                        <LevelStepper value={level} onChange={onLevelChange} label="Bee level" className="ml-4" />
                     </div>
 
                     <p className="mt-4 text-sm text-gray-400">

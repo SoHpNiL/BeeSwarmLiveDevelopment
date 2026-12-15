@@ -26,6 +26,7 @@ export default function HiveBuilderPage() {
     const [hive, setHive] = useState<HiveSlot[]>(Array(50).fill(null)); // preloads an empty hive or saved hives
     const [selectedBee, setSelectedBee] = useState<string | null>(null);
     const [giftedMode, setGiftedMode] = useState(false); // star button: bees placed while on are gifted
+    const [level, setLevel] = useState(1); 
     const [changeStack, setChangeStack] = useState<HiveChange[]>([]);   // placements that can be undone, newest last
     const [forwardStack, setForwardStack] = useState<HiveChange[]>([]); // undone placements that can be redone, newest last
 
@@ -42,11 +43,11 @@ export default function HiveBuilderPage() {
         const oneOfAKind = isOneOfAKind(selectedBee);
         if (oneOfAKind && hive.some((s, i) => s?.bee === selectedBee && i !== clickedPos)) return;
 
-        const placed = { bee: selectedBee, gifted: giftedMode };
+        const placed = { bee: selectedBee, gifted: giftedMode, level };
         const before = hive[clickedPos];
 
         // If bee is the exact same do nothing
-        if (before?.bee === placed.bee && before.gifted === placed.gifted) return;
+        if (before?.bee === placed.bee && before.gifted === placed.gifted && before.level === placed.level) return;
 
         setCell(clickedPos, placed);
 
@@ -145,6 +146,8 @@ export default function HiveBuilderPage() {
                                 onSelect={setSelectedBee}
                                 hive={hive}
                                 giftedMode={giftedMode}
+                                level={level}
+                                onLevelChange={setLevel}
                                 onToggleGifted={() => setGiftedMode((on) => !on)}
                             />
                         )}

@@ -1,7 +1,7 @@
 "use client";
 
 import { displayCell, FACE_CLIP_POINTS, HIVE_COLUMNS, HIVE_ROWS, HIVE_WIDTH, HIVE_HEIGHT } from './cell';
-import { beeFaceColor, beeImage, beeName, beeRarity, RARITY_FILL, tintFilterId, tintMatrix } from './beeHelpers';
+import { beeFaceColor, beeImage, beeName, beeRarity, RARITY_BACKGROUND, tintFilterId, tintMatrix } from './beeHelpers';
 import type { HiveSlot } from './beeHelpers';
 
 type HiveGridProps = {
@@ -17,6 +17,7 @@ export default function HiveGrid({ hive, onCellClick }: HiveGridProps) {
     const faceColors = new Set<string>();
 
     const cells = [];
+    const levels = []; // drawn after every cell, so the numbers sit on top of everything
     for (let y = 0; y < HIVE_ROWS; y++) {
         for (let x = 0; x < HIVE_COLUMNS; x++) {
             const id = y * HIVE_COLUMNS + x;
@@ -24,10 +25,11 @@ export default function HiveGrid({ hive, onCellClick }: HiveGridProps) {
             const slot = hive[id];
             const bee = slot?.bee ?? null;
             const gifted = slot?.gifted ?? false;
+            const level = slot?.level; // undefined for bees saved before levels existed
 
             // Filled cells take their bee's rarity colour; empty cells keep the grid's dark fill
             const rarity = bee ? beeRarity(bee) : undefined;
-            const fill = rarity ? RARITY_FILL[rarity] : undefined;
+            const fill = rarity ? RARITY_BACKGROUND[rarity] : undefined;
             const image = bee ? beeImage(bee) : undefined;
             const faceColor = bee ? beeFaceColor(bee) : undefined;
             if (faceColor) faceColors.add(faceColor);
@@ -35,12 +37,35 @@ export default function HiveGrid({ hive, onCellClick }: HiveGridProps) {
             // Image size inside the cell (a cell is 40 wide and ~34.6 tall)
             const size = 28;
 
+            if (bee && level !== undefined) {
+                levels.push(
+                    // Level, middle left of the cell: white with a dark outline so it reads on every rarity colour
+                    <text
+                        key={id}
+                        x={cell.cx - 13}
+                        y={cell.cy}
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        fontSize="8"
+                        fontWeight="800"
+                        fill="#ffffff"
+                        stroke="#1f1f1d"
+                        strokeWidth="2"
+                        strokeLinejoin="round"
+                        paintOrder="stroke"
+                        aria-hidden="true"
+                    >
+                        {level}
+                    </text>
+                );
+            }
+
             cells.push(
                 <g
                     key={id}
                     role="button"
                     tabIndex={0}
-                    aria-label={`Cell ${id + 1}: ${bee ? `${gifted ? "gifted " : ""}${beeName(bee)}` : "empty"}`}
+                    aria-label={`Cell ${id + 1}: ${bee ? `${gifted ? "gifted " : ""}${beeName(bee)}${level ? `, level ${level}` : ""}` : "empty"}`}
                     onClick={() => onCellClick(id)}
                     onKeyDown={(e) => {
                         if (e.key === "Enter" || e.key === " ") {
@@ -59,7 +84,7 @@ export default function HiveGrid({ hive, onCellClick }: HiveGridProps) {
                         // Moved to the cell's centre so the shared hexagon clip lines up with this cell
                         <g transform={`translate(${cell.cx} ${cell.cy})`}>
                             {/* redoes animation whenever key changes */}
-                            <g key={`${bee}-${gifted}`} className="bee-place">
+                            <g key={`${bee}-${gifted}-${level}`} className="bee-place">
                                 <g clipPath="url(#cell-face-clip)">
                                     <image
                                         href={image}
@@ -76,7 +101,7 @@ export default function HiveGrid({ hive, onCellClick }: HiveGridProps) {
                     {bee && !image && (
                         <g transform={`translate(${cell.cx} ${cell.cy})`}>
                             <text
-                                key={`${bee}-${gifted}`}
+                                key={`${bee}-${gifted}-${level}`}
                                 className="bee-place"
                                 textAnchor="middle"
                                 dominantBaseline="central"
@@ -136,6 +161,10 @@ export default function HiveGrid({ hive, onCellClick }: HiveGridProps) {
 
             <g fill="#30302E" stroke="#000000" strokeWidth="1.5" strokeLinejoin="round">
                 {cells}
+            </g>
+
+            <g pointerEvents="none">
+                {levels}
             </g>
         </svg>
     );

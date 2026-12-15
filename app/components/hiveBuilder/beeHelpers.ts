@@ -36,7 +36,7 @@ export const tintFilterId = (hex: string) => `face-tint-${hex.replace("#", "").t
 export const isOneOfAKind = (key: string) => beeRarity(key) === "Event";
 
 // Hive slot details
-export type HiveSlot = { bee: string; gifted: boolean } | null;
+export type HiveSlot = { bee: string; gifted: boolean; level: number } | null;
 
 // gets the gifted ability of a bee, or undefined if it has none
 export const giftedAbility = (key: string) => findBee.get(key)?.gift;
@@ -45,7 +45,7 @@ export const giftedAbility = (key: string) => findBee.get(key)?.gift;
 export const beeRarity = (key: string) => findBee.get(key)?.rarity;
 
 // Hive cell background for each rarity (hex, because SVG fill needs a real colour)
-export const RARITY_FILL: Record<string, string> = {
+export const RARITY_BACKGROUND: Record<string, string> = {
     Common: "#9A6522",
     Rare: "#E2E8F0",
     Epic: "#fbbf24",
