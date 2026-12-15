@@ -9,7 +9,8 @@ import { useEffect, useRef, useState } from 'react';
 import BeeLibrary from '@/app/components/hiveBuilder/beeLibrary';
 import HiveGrid from '@/app/components/hiveBuilder/hiveGrid';
 import ConfirmDialog from '@/app/components/hiveBuilder/confirmDialog';
-import { giftedAbility, beeName, isOneOfAKind } from '@/app/components/hiveBuilder/beeHelpers';
+import HiveStats from '@/app/components/hiveBuilder/hiveStats';
+import { isOneOfAKind } from '@/app/components/hiveBuilder/beeHelpers';
 import type { HiveSlot } from '@/app/components/hiveBuilder/beeHelpers';
 import { getHive } from '@/lib/hive/getHive';
 import { postHive } from '@/lib/hive/postHive';
@@ -148,8 +149,6 @@ export default function HiveBuilderPage() {
     const hiveIsEmpty = hive.every((s) => s === null);
     const hasUnsavedChanges = JSON.stringify(hive) !== JSON.stringify(lastSaved);
 
-    const giftedBeeTypes = new Set(hive.filter((s) => s?.gifted).map((s) => s!.bee));
-    const giftedAbilities = [...giftedBeeTypes].map((bee) => ({ bee: beeName(bee), gift: giftedAbility(bee) ?? "" }));
 
     return (
         <main className="relative min-h-screen bg-[#30302E] text-gray-100">
@@ -281,21 +280,7 @@ export default function HiveBuilderPage() {
                             </>
                         )}
                         {title === "Hive Stats" && (
-                            <>
-                                <h3 className="mt-4 text-sm font-semibold uppercase tracking-wide text-gray-400">Gifted abilities</h3>
-                                {giftedAbilities.length === 0 ? (
-                                    <p className="mt-2 text-gray-400">No gifted bees yet. Click the star icon to place gifted bees.</p>
-                                ) : (
-                                    <ul className="mt-2 space-y-1">
-                                        {giftedAbilities.map((a) => (
-                                            <li key={a.bee} className="flex justify-between gap-4">
-                                                <span className="text-amber-400">{a.gift}</span>
-                                                <span className="text-sm text-gray-400">{a.bee}</span>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                )}
-                            </>
+                            <HiveStats hive={hive} />
                         )}
                     </section>
                 ))}

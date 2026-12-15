@@ -5,6 +5,7 @@ import { bees } from '@/lib/hive/bees';
 import SearchBar from './searchBar';
 import BeeTile from './beeTile';
 import LevelStepper from './levelStepper';
+import Tabs from './tabs';
 import { beeKey, beeName, isOneOfAKind } from './beeHelpers';
 import type { HiveSlot } from './beeHelpers';
 
@@ -31,28 +32,7 @@ export default function BeeLibrary({ selected, onSelect, hive, giftedMode, onTog
     return (
         <>
             {/* Tabs: what the library is showing */}
-            {/* The bottom border is the separator; one orange bar slides along it to the active tab */}
-            <div role="tablist" aria-label="Library" className="relative mt-4 grid grid-cols-3 border-b border-white/10">
-                {LIBRARY_TABS.map((t) => (
-                    <button
-                        key={t}
-                        type="button"
-                        role="tab"
-                        aria-selected={tab === t}
-                        onClick={() => setTab(t)}
-                        className={`px-3 pb-2.5 pt-1 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-amber-400 ${tab === t ? "text-amber-400" : "text-gray-300 hover:text-gray-100"}`}
-                    >
-                        {t}
-                    </button>
-                ))}
-
-                {/* One tab wide; translateX(100%) moves it exactly one tab, so tab N sits at N * 100% */}
-                <span
-                    aria-hidden="true"
-                    className="absolute -bottom-px left-0 h-0.5 w-1/3 bg-amber-500 transition-transform duration-300 ease-out motion-reduce:transition-none"
-                    style={{ transform: `translateX(${LIBRARY_TABS.indexOf(tab) * 100}%)` }}
-                />
-            </div>
+            <Tabs tabs={LIBRARY_TABS} active={tab} onChange={setTab} label="Library" />
 
             {tab !== "Bee" ? (
                 <p className="mt-4 text-gray-400">{tab} coming soon.</p>
