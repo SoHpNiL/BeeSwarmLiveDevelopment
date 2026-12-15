@@ -283,6 +283,7 @@ export default function OverviewPage() {
                         }
                     />
                     <ActionPill
+                        href="/Progression/Planters"
                         title="Planter calendar"
                         icon={
                             <Glyph>
