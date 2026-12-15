@@ -8,6 +8,7 @@ import { Honeycomb } from '@/app/components/honeycomb';
 import { useState } from 'react';
 import BeeLibrary from '@/app/components/hiveBuilder/beeLibrary';
 import HiveGrid from '@/app/components/hiveBuilder/hiveGrid';
+import ConfirmDialog from '@/app/components/hiveBuilder/confirmDialog';
 import { giftedAbility, beeName, isOneOfAKind } from '@/app/components/hiveBuilder/beeHelpers';
 import type { HiveSlot } from '@/app/components/hiveBuilder/beeHelpers';
 
@@ -18,8 +19,9 @@ Function: This page lets users build and plan their own hive.
 // Three columns layout
 const COLUMNS = ["Bee Library", "Your Hive", "Hive Stats"];
 
-// Records a change in the hive
-type HiveChange = { pos: number; before: HiveSlot; after: HiveSlot };
+// One cell's change: which cell, what was there before, and what replaced it
+type CellChange = { pos: number; before: HiveSlot; after: HiveSlot };
+type HiveChange = CellChange[];
 
 
 export default function HiveBuilderPage() {
@@ -27,12 +29,23 @@ export default function HiveBuilderPage() {
     const [selectedBee, setSelectedBee] = useState<string | null>(null);
     const [giftedMode, setGiftedMode] = useState(false); // star button: bees placed while on are gifted
     const [level, setLevel] = useState(1); 
-    const [changeStack, setChangeStack] = useState<HiveChange[]>([]);   // placements that can be undone, newest last
-    const [forwardStack, setForwardStack] = useState<HiveChange[]>([]); // undone placements that can be redone, newest last
+    const [changeStack, setChangeStack] = useState<HiveChange[]>([]);   // changes that can be undone, newest last
+    const [forwardStack, setForwardStack] = useState<HiveChange[]>([]); // undone changes that can be redone, newest last
+    const [confirmingClear, setConfirmingClear] = useState(false);      // "are you sure?" pop-up for the trash button
 
-    // Puts one slot into a cell, leaving the rest of the hive as it was
-    const setCell = (pos: number, slot: HiveSlot) => {
-        setHive((prev) => prev.map((s, i) => (i === pos ? slot : s)));
+    // Applies one undo/redo step to the hive: each listed cell gets its "before" (undo) or "after" (redo/place) slot
+    const applyChange = (change: HiveChange, side: "before" | "after") => {
+        setHive((prev) => {
+            const next = [...prev];
+            for (const cell of change) next[cell.pos] = cell[side];
+            return next;
+        });
+    };
+
+    // Records a new change for undo; a new change means the undone ones can no longer be redone
+    const recordChange = (change: HiveChange) => {
+        setChangeStack((stack) => [...stack, change]);
+        setForwardStack([]);
     };
 
     // Maps the current hive state to old data unless the cell (i) equals clickedPos, in which case it replaces that cell with the selected bee.
@@ -49,34 +62,44 @@ export default function HiveBuilderPage() {
         // If bee is the exact same do nothing
         if (before?.bee === placed.bee && before.gifted === placed.gifted && before.level === placed.level) return;
 
-        setCell(clickedPos, placed);
-
-        // Record it so it can be undone; a new placement means the undone ones can no longer be redone
-        setChangeStack((stack) => [...stack, { pos: clickedPos, before, after: placed }]);
-        setForwardStack([]);
+        const change = [{ pos: clickedPos, before, after: placed }];
+        applyChange(change, "after");
+        recordChange(change);
 
         // Clears selected bee so event bees is not on select hook
         if (oneOfAKind) setSelectedBee(null);
     };
 
 
-    // Undo: take the newest placement off changeStack, put the old bee back, and keep it on forwardStack for redo
+    // Undo: take the newest change off changeStack, put the old bees back, and keep it on forwardStack for redo
     const undo = () => {
         const change = changeStack.at(-1);
         if (!change) return;
-        setCell(change.pos, change.before);
+        applyChange(change, "before");
         setChangeStack((stack) => stack.slice(0, -1));
         setForwardStack((stack) => [...stack, change]);
     };
 
-    // Redo: take the newest undone placement off forwardStack, place it again, and move it back to changeStack
+    // Redo: take the newest undone change off forwardStack, do it again, and move it back to changeStack
     const redo = () => {
         const change = forwardStack.at(-1);
         if (!change) return;
-        setCell(change.pos, change.after);
+        applyChange(change, "after");
         setForwardStack((stack) => stack.slice(0, -1));
         setChangeStack((stack) => [...stack, change]);
     };
+
+    // Trash button, after confirming: empties every cell as one change, so a single undo brings the whole hive back
+    const clearHive = () => {
+        const change: HiveChange = hive.flatMap((slot, pos) => (slot ? [{ pos, before: slot, after: null }] : []));
+        if (change.length > 0) {
+            applyChange(change, "after");
+            recordChange(change);
+        }
+        setConfirmingClear(false);
+    };
+
+    const hiveIsEmpty = hive.every((s) => s === null);
 
     const giftedBeeTypes = new Set(hive.filter((s) => s?.gifted).map((s) => s!.bee));
     const giftedAbilities = [...giftedBeeTypes].map((bee) => ({ bee: beeName(bee), gift: giftedAbility(bee) ?? "" }));
@@ -111,7 +134,7 @@ export default function HiveBuilderPage() {
                     <section
                         key={title}
                         aria-label={title}
-                        className="min-h-[60vh] rounded-3xl bg-[#3d3d3d] p-6 shadow-xl shadow-black/30"
+                        className={`relative min-h-[60vh] rounded-3xl bg-[#3d3d3d] p-6 shadow-xl shadow-black/30 ${title === "Your Hive" ? "pb-20" : ""}`} // room for the trash button
                     >
                         <div className="flex items-center justify-between gap-2">
                             <h2 className="text-xl font-bold">{title}</h2>
@@ -121,7 +144,7 @@ export default function HiveBuilderPage() {
                                         type="button"
                                         onClick={undo}
                                         disabled={changeStack.length === 0}
-                                        aria-label="Undo last placement"
+                                        aria-label="Undo last change"
                                         title="Undo"
                                         className="rounded-lg p-1.5 ring-1 ring-white/10 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-amber-400 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent"
                                     >
@@ -131,7 +154,7 @@ export default function HiveBuilderPage() {
                                         type="button"
                                         onClick={redo}
                                         disabled={forwardStack.length === 0}
-                                        aria-label="Redo last undone placement"
+                                        aria-label="Redo last undone change"
                                         title="Redo"
                                         className="rounded-lg p-1.5 ring-1 ring-white/10 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-amber-400 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent"
                                     >
@@ -152,7 +175,26 @@ export default function HiveBuilderPage() {
                             />
                         )}
                         {title === "Your Hive" && (
-                            <HiveGrid hive={hive} onCellClick={placeBee} />
+                            <>
+                                <HiveGrid hive={hive} onCellClick={placeBee} />
+
+                                {/* Trash: bottom left of the column; asks first, then clears the whole hive */}
+                                <button
+                                    type="button"
+                                    onClick={() => setConfirmingClear(true)}
+                                    disabled={hiveIsEmpty}
+                                    aria-label="Clear the whole hive"
+                                    title="Clear hive"
+                                    className="absolute bottom-6 left-6 rounded-lg p-1.5 text-gray-300 ring-1 ring-white/10 transition-colors hover:bg-red-600/20 hover:text-red-400 focus-visible:outline-2 focus-visible:outline-amber-400 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-gray-300"
+                                >
+                                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
+                                        <path d="M3 6h18" />
+                                        <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" />
+                                        <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                                        <path d="M10 11v6M14 11v6" />
+                                    </svg>
+                                </button>
+                            </>
                         )}
                         {title === "Hive Stats" && (
                             <>
@@ -174,6 +216,14 @@ export default function HiveBuilderPage() {
                     </section>
                 ))}
             </div>
+            <ConfirmDialog
+                open={confirmingClear}
+                title="Clear your hive?"
+                message="This removes every bee from your hive."
+                confirmLabel="Clear hive"
+                onConfirm={clearHive}
+                onCancel={() => setConfirmingClear(false)}
+            />
             <HomeButton />
         </main>
     );
