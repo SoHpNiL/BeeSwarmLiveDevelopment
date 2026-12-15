@@ -5,8 +5,6 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import NavigationBar from '@/app/components/navigationBar';
 import HomeButton from '@/app/components/homeButton';
-import Icon from '@/app/components/buttonIcon';
-import Sticker from '@/app/components/sticker';
 import { getCurrentGoal } from '@/lib/progressionSystem/goalSystem';
 import type { Goal } from '@/lib/progressionSystem';
 
@@ -60,7 +58,7 @@ function Honeycomb() {
     return (
         <svg
             aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 right-0 h-full w-full text-amber-500/25 sm:w-3/4 mask-[linear-gradient(to_left,black,transparent)]"
+            className="pointer-events-none absolute inset-y-0 right-0 h-full w-full text-amber-500/25 sm:w-3/4 [mask-image:linear-gradient(to_left,black,transparent)]"
         >
             <defs>
                 <pattern id="hero-honeycomb" width="34.64" height="60" patternUnits="userSpaceOnUse" patternTransform="scale(1.6)">
@@ -274,6 +272,7 @@ export default function Page() {
                         }
                     />
                     <ActionPill
+                        href="/Progression/Planters"
                         title="Planter calendar"
                         icon={
                             <Glyph>
