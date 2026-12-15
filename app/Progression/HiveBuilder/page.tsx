@@ -5,12 +5,15 @@ import Image from 'next/image';
 import NavigationBar from '@/app/components/navigationBar';
 import HomeButton from '@/app/components/homeButton';
 import { Honeycomb } from '@/app/components/honeycomb';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import BeeLibrary from '@/app/components/hiveBuilder/beeLibrary';
 import HiveGrid from '@/app/components/hiveBuilder/hiveGrid';
 import ConfirmDialog from '@/app/components/hiveBuilder/confirmDialog';
 import { giftedAbility, beeName, isOneOfAKind } from '@/app/components/hiveBuilder/beeHelpers';
 import type { HiveSlot } from '@/app/components/hiveBuilder/beeHelpers';
+import { getHive } from '@/lib/hive/getHive';
+import { postHive } from '@/lib/hive/postHive';
+import type { SaveHiveResult } from '@/lib/hive/postHive';
 
 /*
 Function: This page lets users build and plan their own hive.
@@ -23,6 +26,16 @@ const COLUMNS = ["Bee Library", "Your Hive", "Hive Stats"];
 type CellChange = { pos: number; before: HiveSlot; after: HiveSlot };
 type HiveChange = CellChange[];
 
+// What the Save button is doing: nothing, waiting on the server, or how the last save went
+type SaveStatus = "idle" | "saving" | SaveHiveResult;
+
+// Message shown next to Save after a save that didn't work
+const SAVE_ERRORS: Partial<Record<SaveStatus, string>> = {
+    "not-logged-in": "Log in to save your hive",
+    "invalid": "Couldn't save: the hive has a problem",
+    "error": "Couldn't save, try again",
+};
+
 
 export default function HiveBuilderPage() {
     const [hive, setHive] = useState<HiveSlot[]>(Array(50).fill(null)); // preloads an empty hive or saved hives
@@ -32,6 +45,39 @@ export default function HiveBuilderPage() {
     const [changeStack, setChangeStack] = useState<HiveChange[]>([]);   // changes that can be undone, newest last
     const [forwardStack, setForwardStack] = useState<HiveChange[]>([]); // undone changes that can be redone, newest last
     const [confirmingClear, setConfirmingClear] = useState(false);      // "are you sure?" pop-up for the trash button
+    const [lastSaved, setLastSaved] = useState<HiveSlot[]>(Array(50).fill(null)); // the hive as it is in the database
+    const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
+    const savedTimer = useRef<ReturnType<typeof setTimeout>>(undefined); // hides "Saved" after a moment
+
+    // When the page opens: load the user's saved hive (an empty one if they're logged out or have none)
+    useEffect(() => {
+        let cancelled = false; // the page was left before the hive arrived
+        getHive()
+            .then((saved) => {
+                if (cancelled) return;
+                setLastSaved(saved);
+                // Only fill the grid if it's still empty, so bees placed while it was loading aren't wiped
+                setHive((prev) => (prev.every((s) => s === null) ? saved : prev));
+            })
+            .catch(() => { /* couldn't load: keep the empty hive */ });
+        return () => {
+            cancelled = true;
+            clearTimeout(savedTimer.current);
+        };
+    }, []);
+
+    // Save button: sends the hive to the database and shows how it went
+    const saveHive = async () => {
+        clearTimeout(savedTimer.current);
+        setSaveStatus("saving");
+        const snapshot = hive; // what's being saved, in case bees are placed while it's sending
+        const result = await postHive(snapshot);
+        setSaveStatus(result);
+        if (result === "saved") {
+            setLastSaved(snapshot);
+            savedTimer.current = setTimeout(() => setSaveStatus("idle"), 2000);
+        }
+    };
 
     // Applies one undo/redo step to the hive: each listed cell gets its "before" (undo) or "after" (redo/place) slot
     const applyChange = (change: HiveChange, side: "before" | "after") => {
@@ -100,6 +146,7 @@ export default function HiveBuilderPage() {
     };
 
     const hiveIsEmpty = hive.every((s) => s === null);
+    const hasUnsavedChanges = JSON.stringify(hive) !== JSON.stringify(lastSaved);
 
     const giftedBeeTypes = new Set(hive.filter((s) => s?.gifted).map((s) => s!.bee));
     const giftedAbilities = [...giftedBeeTypes].map((bee) => ({ bee: beeName(bee), gift: giftedAbility(bee) ?? "" }));
@@ -194,6 +241,43 @@ export default function HiveBuilderPage() {
                                         <path d="M10 11v6M14 11v6" />
                                     </svg>
                                 </button>
+
+                                {/* Save and Share: bottom right of the column. Share is a placeholder for now */}
+                                <div className="absolute bottom-6 right-6 flex items-center gap-2">
+                                    {/* Problems with the last save; read out by screen readers when it appears */}
+                                    <p role="status" className="text-xs text-red-400">{SAVE_ERRORS[saveStatus]}</p>
+
+                                    <button
+                                        type="button"
+                                        onClick={saveHive}
+                                        disabled={saveStatus === "saving"}
+                                        title={hasUnsavedChanges ? "Save (unsaved changes)" : "Save"}
+                                        className="relative inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold text-gray-300 ring-1 ring-white/10 transition-colors hover:bg-white/10 hover:text-gray-100 focus-visible:outline-2 focus-visible:outline-amber-400 disabled:cursor-wait disabled:opacity-60"
+                                    >
+                                        {/* Amber dot on the corner while the hive differs from what's saved */}
+                                        {hasUnsavedChanges && saveStatus !== "saving" && (
+                                            <span aria-hidden="true" className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-amber-400 ring-2 ring-[#3d3d3d]" />
+                                        )}
+                                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
+                                            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+                                            <path d="M17 21v-8H7v8M7 3v5h8" />
+                                        </svg>
+                                        {saveStatus === "saving" ? "Saving…" : saveStatus === "saved" ? "Saved ✓" : "Save"}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        title="Share (coming soon)"
+                                        className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 text-sm font-semibold text-yellow-50 transition-colors hover:bg-amber-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
+                                    >
+                                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
+                                            <circle cx="18" cy="5" r="3" />
+                                            <circle cx="6" cy="12" r="3" />
+                                            <circle cx="18" cy="19" r="3" />
+                                            <path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" />
+                                        </svg>
+                                        Share
+                                    </button>
+                                </div>
                             </>
                         )}
                         {title === "Hive Stats" && (
