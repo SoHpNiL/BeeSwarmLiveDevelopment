@@ -17,8 +17,8 @@ export async function postHive(hive: HiveSlot[]): Promise<SaveHiveResult> {
             });
 
         if (response.ok) return "saved";
-        if (response.status === 401) return "User not logged-in";
-        if (response.status === 400) return "Invalid hive";
+        if (response.status === 401) return "not-logged-in";
+        if (response.status === 400) return "invalid";
         return "error";
     } catch {
         return "error"; // offline, or the server couldn't be reached
