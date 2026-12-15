@@ -86,7 +86,7 @@ export default function BeeLibrary({ selected, onSelect, hive, giftedMode, onTog
 
                     <p className="mt-4 text-sm text-gray-400">
                         {selected
-                            ? <>Click a hive slot to place <span className="font-semibold text-amber-400">{giftedMode && "Gifted "}{beeName(selected)}</span></>
+                            ? <>Click a hive slot to place <span className="font-semibold text-amber-400">Level {level} {giftedMode && "Gifted "}{beeName(selected)}</span></>
                             : "Pick a bee, then click on a hive slot"}
                     </p>
 
@@ -104,6 +104,7 @@ export default function BeeLibrary({ selected, onSelect, hive, giftedMode, onTog
                                         selected={key === selected}
                                         onSelect={() => onSelect(key)}
                                         inHive={inHive}
+                                        showGift={giftedMode}
                                     />
                                 </li>
                             );
