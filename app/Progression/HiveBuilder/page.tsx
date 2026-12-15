@@ -48,6 +48,7 @@ export default function HiveBuilderPage() {
     const [confirmingClear, setConfirmingClear] = useState(false);      // "are you sure?" pop-up for the trash button
     const [lastSaved, setLastSaved] = useState<HiveSlot[]>(Array(50).fill(null)); // the hive as it is in the database
     const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
+    const [loadingHive, setLoadingHive] = useState(true);
     const savedTimer = useRef<ReturnType<typeof setTimeout>>(undefined); // hides "Saved" after a moment
 
     // When the page opens: load the user's saved hive (an empty one if they're logged out or have none)
@@ -60,7 +61,8 @@ export default function HiveBuilderPage() {
                 // Only fill the grid if it's still empty, so bees placed while it was loading aren't wiped
                 setHive((prev) => (prev.every((s) => s === null) ? saved : prev));
             })
-            .catch(() => { /* couldn't load: keep the empty hive */ });
+            .catch(() => { /* couldn't load: keep the empty hive */ })
+            .finally(() => { if (!cancelled) setLoadingHive(false); });
         return () => {
             cancelled = true;
             clearTimeout(savedTimer.current);
@@ -222,13 +224,24 @@ export default function HiveBuilderPage() {
                         )}
                         {title === "Your Hive" && (
                             <>
-                                <HiveGrid hive={hive} onCellClick={placeBee} />
+                                {/* While the saved hive loads: blur the grid and block clicks*/}
+                                <div className="relative" aria-busy={loadingHive}>
+                                    <div className={`transition-[filter,opacity] duration-300 ${loadingHive ? "pointer-events-none opacity-60 blur-sm" : ""}`}>
+                                        <HiveGrid hive={hive} onCellClick={placeBee} />
+                                    </div>
+                                    {loadingHive && (
+                                        <div role="status" className="absolute inset-0 flex flex-col items-center justify-center gap-3">
+                                            <span aria-hidden="true" className="h-8 w-8 animate-spin rounded-full border-4 border-amber-400/30 border-t-amber-400" />
+                                            <span className="text-sm font-semibold text-gray-200">Loading hive…</span>
+                                        </div>
+                                    )}
+                                </div>
 
                                 {/* Trash: bottom left of the column; asks first, then clears the whole hive */}
                                 <button
                                     type="button"
                                     onClick={() => setConfirmingClear(true)}
-                                    disabled={hiveIsEmpty}
+                                    disabled={hiveIsEmpty || loadingHive}
                                     aria-label="Clear the whole hive"
                                     title="Clear hive"
                                     className="absolute bottom-6 left-6 rounded-lg p-1.5 text-gray-300 ring-1 ring-white/10 transition-colors hover:bg-red-600/20 hover:text-red-400 focus-visible:outline-2 focus-visible:outline-amber-400 disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-gray-300"
@@ -249,7 +262,7 @@ export default function HiveBuilderPage() {
                                     <button
                                         type="button"
                                         onClick={saveHive}
-                                        disabled={saveStatus === "saving"}
+                                        disabled={saveStatus === "saving" || loadingHive} // cant save while loading or save in progress
                                         title={hasUnsavedChanges ? "Save (unsaved changes)" : "Save"}
                                         className="relative inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold text-gray-300 ring-1 ring-white/10 transition-colors hover:bg-white/10 hover:text-gray-100 focus-visible:outline-2 focus-visible:outline-amber-400 disabled:cursor-wait disabled:opacity-60"
                                     >
